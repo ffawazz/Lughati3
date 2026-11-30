@@ -55,12 +55,12 @@ data class GameUiState(
         }
 }
 
-class BankViewModel : ViewModel() {
+class BankViewModel(initial: GameUiState? = null) : ViewModel() {
 
     private val rules = GameRules()
     private var ai: BankAi = AiLevel.EASY.create(rules)
 
-    private val _uiState = MutableStateFlow(GameUiState(rules.newGame()))
+    private val _uiState = MutableStateFlow(initial ?: GameUiState(rules.newGame()))
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
     private var aiJob: Job? = null

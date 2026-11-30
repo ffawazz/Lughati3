@@ -40,6 +40,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lughati3.spite.ui.components.CARD_ASPECT
 import com.lughati3.spite.ui.components.CardStack
+import com.lughati3.spite.ui.components.CoveredStrip
+import com.lughati3.spite.ui.components.CoveredStripSpec
 import com.lughati3.spite.ui.components.PlayingCard
 import com.lughati3.spite.ui.theme.Gold
 import com.lughati3.spite.ui.theme.TakiAmber
@@ -126,7 +128,8 @@ private fun GameContent(ui: GameUiState, vm: BankViewModel, onHome: () -> Unit, 
         // On wide (landscape tablet) screens the board is a centred column, not stretched edge to edge.
         val boardW = minOf(maxWidth, 860.dp)
         val byWidth = (boardW - 16.dp - gap * 5) / 6
-        val byHeight = ((maxHeight - 285.dp) / 4f) / CARD_ASPECT
+        // 4 rows of cards + 2 covered-card strips (each ~0.72 x card width tall) + fixed chrome
+        val byHeight = (maxHeight - 289.dp) / (4 * CARD_ASPECT + 2 * 0.72f)
         val cardW = minOf(byWidth, byHeight, 120.dp).coerceAtLeast(36.dp) // large cap: tablets
         val cardH = cardW * CARD_ASPECT
 
@@ -235,27 +238,34 @@ private fun AiHandRow(name: String, count: Int, cardW: Dp) {
 @Composable
 private fun ZoneRow(player: PlayerState, cardW: Dp, isHuman: Boolean, ui: GameUiState, vm: BankViewModel) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-        CardStack(
-            top = player.bankTop,
-            count = player.bank.size,
-            width = cardW,
-            showCount = true,
-            emptyLabel = "0",
-            selected = isHuman && ui.selected == CardSource.Bank,
-            onClick = if (isHuman) vm::onBankTapped else null,
-        )
+        Column {
+            CardStack(
+                top = player.bankTop,
+                count = player.bank.size,
+                width = cardW,
+                showCount = true,
+                emptyLabel = "0",
+                selected = isHuman && ui.selected == CardSource.Bank,
+                onClick = if (isHuman) vm::onBankTapped else null,
+            )
+            Spacer(Modifier.height(CoveredStripSpec.height(cardW) + 3.dp)) // keeps the Bank level with the ground slots
+        }
         player.ground.forEachIndexed { slot, stack ->
             val discardTarget = isHuman && slot in ui.validDiscardSlots
-            CardStack(
-                top = stack.lastOrNull(),
-                count = stack.size,
-                width = cardW,
-                emptyLabel = "",
-                selected = isHuman && ui.selected == CardSource.Ground(slot),
-                highlighted = discardTarget,
-                highlightColor = TakiAmber,
-                onClick = if (isHuman) ({ vm.onGroundSlotTapped(slot) }) else null,
-            )
+            Column {
+                CardStack(
+                    top = stack.lastOrNull(),
+                    count = stack.size,
+                    width = cardW,
+                    emptyLabel = "",
+                    selected = isHuman && ui.selected == CardSource.Ground(slot),
+                    highlighted = discardTarget,
+                    highlightColor = TakiAmber,
+                    onClick = if (isHuman) ({ vm.onGroundSlotTapped(slot) }) else null,
+                )
+                // Everything under the top card, nearest first: nobody has to remember what was covered.
+                CoveredStrip(stack.dropLast(1).reversed(), cardW, Modifier.padding(top = 3.dp))
+            }
         }
     }
 }

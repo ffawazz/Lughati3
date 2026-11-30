@@ -29,7 +29,7 @@ private val BANK = Guide(
         )),
         GuideSection("Your areas", listOf(
             "Hand — 5 cards, private to you (the AI's hand is face down).",
-            "Ground — 5 face-up slots in front of you; each slot already holds one card at the start. Each slot is a stack and only its top card can be played.",
+            "Ground — 5 face-up slots in front of you; each slot already holds one card at the start. Each slot is a stack and only its top card can be played. Under every slot you see small cards for everything that is covered, nearest first — the first one is what comes back when the top card is played. Both players' covered cards are always visible, so there is nothing to memorise.",
             "Bank — 10 cards; only the top card is face up. When it is played the next card is revealed.",
             "Centre piles — only 3 shared piles can be open at a time. Both players build them from Ace up to King, in any suit. A pile slot is free again once its pile reaches King.",
             "Draw pile — the face-down deck. When it runs out, the finished (King) piles are shuffled back into it.",

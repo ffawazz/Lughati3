@@ -23,6 +23,7 @@ import com.lughati3.spite.ui.hub.HubScreen
 import com.lughati3.spite.ui.theme.FeltBrush
 import com.lughati3.spite.ui.theme.TakiTheme
 import java.io.File
+import kotlin.random.Random
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Rule
@@ -125,6 +126,35 @@ class ScreenshotTest {
     @Test fun bankMenu() {
         rule.setContent { TakiTheme { com.lughati3.spite.games.bank.BankScreen(onHome = {}, onHelp = {}, viewModel = com.lughati3.spite.games.bank.BankViewModel()) } }
         save("bank_menu")
+    }
+
+    @Test fun bankCovered() {
+        val g = com.lughati3.spite.games.bank.GameRules(Random(5)).newGame(aiName = "AI (Hard)")
+        var id = 2000
+        fun c(r: Rank, su: Suit) = Card(id++, r, su)
+        fun stack(vararg x: Pair<Rank, Suit>) = x.map { c(it.first, it.second) }
+        val mine = listOf(
+            stack(Rank.KING to Suit.SPADES, Rank.SEVEN to Suit.HEARTS, Rank.THREE to Suit.CLUBS),
+            stack(Rank.QUEEN to Suit.DIAMONDS),
+            stack(Rank.TEN to Suit.CLUBS, Rank.NINE to Suit.HEARTS, Rank.EIGHT to Suit.SPADES, Rank.FIVE to Suit.DIAMONDS, Rank.FOUR to Suit.HEARTS, Rank.TWO to Suit.CLUBS),
+            stack(Rank.JACK to Suit.HEARTS, Rank.SIX to Suit.CLUBS),
+            (1..11).map { c(Rank.fromValue(it), if (it % 2 == 0) Suit.HEARTS else Suit.SPADES) } + listOf(Card(id++, null, null)),
+        )
+        val theirs = listOf(
+            stack(Rank.NINE to Suit.CLUBS, Rank.FOUR to Suit.DIAMONDS),
+            stack(Rank.KING to Suit.HEARTS, Rank.QUEEN to Suit.SPADES, Rank.EIGHT to Suit.CLUBS, Rank.ACE to Suit.HEARTS),
+            stack(Rank.SIX to Suit.SPADES),
+            stack(Rank.TEN to Suit.DIAMONDS, Rank.SEVEN to Suit.SPADES, Rank.TWO to Suit.HEARTS),
+            stack(Rank.FIVE to Suit.CLUBS, Rank.JACK to Suit.SPADES),
+        )
+        val players = g.players.toMutableList()
+        players[0] = players[0].copy(ground = mine)
+        players[1] = players[1].copy(ground = theirs)
+        val vm = com.lughati3.spite.games.bank.BankViewModel(
+            com.lughati3.spite.games.bank.GameUiState(g.copy(players = players), mode = com.lughati3.spite.games.bank.GameMode.VS_AI),
+        )
+        rule.setContent { TakiTheme { com.lughati3.spite.games.bank.BankScreen(onHome = {}, onHelp = {}, viewModel = vm) } }
+        save("bank_covered")
     }
 
     @Test fun solitaire() {
