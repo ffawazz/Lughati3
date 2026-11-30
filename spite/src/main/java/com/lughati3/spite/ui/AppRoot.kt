@@ -15,6 +15,8 @@ import com.lughati3.spite.model.GameId
 import com.lughati3.spite.games.bedo.BedoScreen
 import com.lughati3.spite.games.memory.MemoryScreen
 import com.lughati3.spite.games.rummikub.RummikubScreen
+import com.lughati3.spite.games.uno.UnoScreen
+import com.lughati3.spite.games.baloot.BalootScreen
 import com.lughati3.spite.ui.help.GuideScreen
 import com.lughati3.spite.ui.history.HistoryScreen
 import com.lughati3.spite.ui.hub.HubScreen
@@ -50,6 +52,8 @@ fun AppRoot() {
         GameId.MEMORY -> MemoryScreen(onHome = home, onHelp = help)
         GameId.BEDO -> BedoScreen(onHome = home, onHelp = help)
         GameId.RUMMIKUB -> RummikubScreen(onHome = home, onHelp = help)
+        GameId.UNO -> UnoScreen(onHome = home, onHelp = help)
+        GameId.BALOOT -> BalootScreen(onHome = home, onHelp = help)
     }
 
     guide?.let { GuideScreen(it, onClose = { guide = null }) }

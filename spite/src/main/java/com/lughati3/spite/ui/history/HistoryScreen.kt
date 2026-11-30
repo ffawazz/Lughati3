@@ -42,7 +42,7 @@ import com.lughati3.spite.history.Outcome
 import com.lughati3.spite.history.statsFor
 import com.lughati3.spite.model.Card
 import com.lughati3.spite.model.GameId
-import com.lughati3.spite.ui.components.PlayingCard
+import com.lughati3.spite.ui.components.GameIcon
 import com.lughati3.spite.ui.components.SmallButton
 import com.lughati3.spite.ui.theme.FeltBrush
 import com.lughati3.spite.ui.theme.Gold
@@ -121,7 +121,7 @@ private fun StatsCard(s: GameStats) {
         Modifier.fillMaxWidth().background(Color(0x66000000), RoundedCornerShape(14.dp)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PlayingCard(Card(s.game.ordinal, s.game.iconRank, s.game.iconSuit), width = 40.dp)
+        GameIcon(s.game, width = 40.dp)
         Column(Modifier.padding(start = 14.dp)) {
             Text(s.game.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             if (s.played == 0) {

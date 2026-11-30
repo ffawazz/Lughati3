@@ -12,28 +12,41 @@ data class FreeCellUiState(
     val game: FreeCellState,
     val selected: FSource? = null,
     val canUndo: Boolean = false,
-    val message: String = "Tap a card, then its destination. Tap it again to send it up (or park it in a free cell).",
+    val level: FreeCellLevel = FreeCellLevel.NORMAL,
+    val message: String = HINT,
 )
+
+private const val HINT = "Tap a card, then its destination. Tap it again to send it up (or park it in a free cell)."
+
 
 class FreeCellViewModel : ViewModel() {
     val rules = FreeCellRules()
     private val history = ArrayDeque<FreeCellState>()
 
-    private val _ui = MutableStateFlow(FreeCellUiState(rules.newGame()))
+    private val _ui = MutableStateFlow(dealt(FreeCellLevel.NORMAL))
     val uiState: StateFlow<FreeCellUiState> = _ui.asStateFlow()
 
-    fun newGame() {
-        val g = _ui.value.game
+    /** A fresh deal: random for Normal, one of the solver-checked tricky deals for Hard. */
+    private fun dealt(level: FreeCellLevel): FreeCellUiState {
+        val game = if (level == FreeCellLevel.HARD) rules.newGame(HardDeals.random()) else rules.newGame()
+        return FreeCellUiState(game, level = level, message = "Deal #${game.seed} · ${level.label}. $HINT")
+    }
+
+    fun newGame(level: FreeCellLevel = _ui.value.level) {
+        val ui = _ui.value
+        val g = ui.game
         if (g.moves > 0 && !g.isWon) {
-            History.record(GameId.FREECELL, Outcome.LOSS, "Gave up after ${g.moves} moves")
+            History.record(GameId.FREECELL, Outcome.LOSS, "${ui.level.label} · gave up after ${g.moves} moves", variant = ui.level.label)
         }
         history.clear()
-        _ui.value = FreeCellUiState(rules.newGame())
+        _ui.value = dealt(level)
     }
+
+    fun toggleLevel() = newGame(if (_ui.value.level == FreeCellLevel.NORMAL) FreeCellLevel.HARD else FreeCellLevel.NORMAL)
 
     fun undo() {
         val prev = history.removeLastOrNull() ?: return
-        _ui.value = FreeCellUiState(prev, canUndo = history.isNotEmpty(), message = "Undone.")
+        _ui.value = FreeCellUiState(prev, canUndo = history.isNotEmpty(), level = _ui.value.level, message = "Undone.")
     }
 
     fun autoComplete() {
@@ -118,8 +131,11 @@ class FreeCellViewModel : ViewModel() {
         }
         history.addLast(ui.game)
         if (next.isWon && !ui.game.isWon) {
-            History.record(GameId.FREECELL, Outcome.WIN, "Solved in ${next.moves} moves", score = next.moves)
+            History.record(
+                GameId.FREECELL, Outcome.WIN, "${ui.level.label} · deal #${next.seed} solved in ${next.moves} moves",
+                score = next.moves, variant = ui.level.label,
+            )
         }
-        _ui.value = FreeCellUiState(next, null, true, if (next.isWon) "You won in ${next.moves} moves!" else "")
+        _ui.value = FreeCellUiState(next, null, true, ui.level, if (next.isWon) "You won in ${next.moves} moves!" else "")
     }
 }

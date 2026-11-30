@@ -16,6 +16,8 @@ fun guideFor(game: GameId): Guide = when (game) {
     GameId.MEMORY -> MEMORY
     GameId.BEDO -> BEDO
     GameId.RUMMIKUB -> RUMMIKUB
+    GameId.UNO -> UNO
+    GameId.BALOOT -> BALOOT
 }
 
 private val BANK = Guide(
@@ -128,6 +130,10 @@ private val FREECELL = Guide(
             "Tap a card, then tap its destination (a cascade, a free cell or a foundation). Valid targets are highlighted.",
             "Tap a selected card again to send it to a foundation, or — if it can't go up — to the first free cell.",
             "Undo takes back moves. “Auto ▲” sends every card that can go up to the foundations. “New” deals a fresh game.",
+        )),
+        GuideSection("Deal levels", listOf(
+            "“Deals: Normal” gives an ordinary random deal. “Deals: Hard” picks from 60 deals that a solver found to be winnable but unusually tricky (they need far more searching than a typical deal). You still have 4 free cells.",
+            "Every deal has a number shown in the status line, so you can tell which one you are on.",
         )),
         GuideSection("Tips", listOf(
             "Keep free cells empty as long as you can — they are your most valuable resource.",
@@ -335,6 +341,89 @@ private val RUMMIKUB = Guide(
             "Keep your Jokers for when they let you empty your rack or complete an opening.",
             "Open as early as you can: until you have opened you cannot use any tile on the table.",
             "Don't be afraid to draw: you can always try again next turn.",
+        )),
+    ),
+)
+
+private val UNO = Guide(
+    summary = "Uno is a colour-matching game for 2 to 6 players. Be the first to play your last card.",
+    sections = listOf(
+        GuideSection("Goal", listOf("Be the first player to get rid of every card in your hand.")),
+        GuideSection("The cards", listOf(
+            "108 cards in four colours (red, yellow, green, blue): one 0 and two each of 1 to 9, Skip, Reverse and Draw Two in every colour, plus 4 Wild and 4 Wild Draw Four cards.",
+            "Everyone starts with 7 cards. One card is turned over to start the discard pile (a Wild Draw Four is never the start card; if the start card is an action card it affects the first player).",
+        )),
+        GuideSection("Your turn", listOf(
+            "Play one card that matches the top card: the same colour, the same number, or the same symbol (for example a Skip on a Skip). A Wild goes on anything.",
+            "If you can't play, draw one card from the draw pile. If that card can be played you may play it straight away, or keep it and pass.",
+            "You may only draw when you have nothing to play.",
+        )),
+        GuideSection("Action cards", listOf(
+            "Skip — the next player misses their turn.",
+            "Reverse — the direction of play changes. With two players it works like a Skip.",
+            "Draw Two — the next player draws 2 cards and misses their turn.",
+            "Wild — choose the colour that must be matched next.",
+            "Wild Draw Four — choose the colour; the next player draws 4 cards and misses their turn. You may only play it when you have no card of the colour to match.",
+        )),
+        GuideSection("Saying UNO", listOf(
+            "When you play your second-to-last card you must say UNO: press the “UNO!” button just before you play it.",
+            "If you forget and the AIs at the table notice, you draw 2 cards as a penalty. Easy AIs often miss it; Hard AIs never do. The AIs never forget themselves.",
+        )),
+        GuideSection("On screen", listOf(
+            "Cards you can play are outlined in green; the others are dimmed. Tap a card to play it. For a Wild, a window asks which colour you want.",
+            "The coloured circle shows the colour to match (it can differ from the top card after a Wild). The draw pile lights up when you have to draw.",
+            "Opponents show how many cards they hold; “UNO!” appears when they are down to one.",
+            "With several people on one device, a cover screen hides each hand until the next person taps “I'm ready”.",
+        )),
+        GuideSection("Easy and Hard AI", listOf(
+            "Easy plays any legal card and names the colour it holds most of.",
+            "Hard plays more carefully: it keeps the table on colours it has plenty of and ones the next player was seen unable to match, saves Wilds, and hits with Skips and Draw cards when the next player is nearly out.",
+        )),
+        GuideSection("Tips", listOf(
+            "Keep a Wild for when you are stuck, or to stop a player who is about to win.",
+            "Watch who draws: a player who had to draw has no card of the colour that was being matched.",
+            "Don't play your last matching colour if you can help it: you may have to draw next turn.",
+        )),
+    ),
+)
+
+private val BALOOT = Guide(
+    summary = "بلوت — the Saudi trick-taking game for two teams of two: you and your AI partner against two opponents.",
+    sections = listOf(
+        GuideSection("Goal", listOf(
+            "Your team (you and the player across the table) plays against the other two. Win tricks worth more points than the other team in each round; the first team to reach 152 game points wins.",
+        )),
+        GuideSection("The cards", listOf(
+            "A 32-card pack: 7, 8, 9, 10, J, Q, K, A in four suits.",
+            "In a plain suit (and in Sun) the order is A, 10, K, Q, J, 9, 8, 7 and the points are A 11, 10 = 10, K 4, Q 3, J 2.",
+            "In the trump suit of a Hakam round the order is J, 9, A, 10, K, Q, 8, 7 and the points are J 20, 9 = 14, A 11, 10 = 10, K 4, Q 3.",
+            "The last trick of the round is worth 10 more.",
+        )),
+        GuideSection("Dealing and bidding", listOf(
+            "Each player gets 5 cards and one card is turned up on the table (the floor card). Bidding goes counter-clockwise starting next to the dealer.",
+            "Round one: say Hakam (the floor card's suit becomes trump), Sun (no trump) or Pass. A Sun bid beats a Hakam bid.",
+            "If everyone passes, a second round starts: now Hakam can be any suit except the floor card's suit. If everyone passes again the cards are redealt.",
+            "The buyer takes the floor card; everyone is then dealt up to 8 cards.",
+        )),
+        GuideSection("Playing", listOf(
+            "The player after the dealer leads. You must follow the suit led if you can; the highest card of that suit wins, unless a trump was played (Hakam).",
+            "Hakam: if you cannot follow suit you must play a trump — and a higher trump than any already on the table if you can — unless your partner is currently winning the trick. Leading trump also forces others to go higher if they can.",
+            "Sun: no trump; if you cannot follow suit you may play anything.",
+            "The winner of a trick leads the next one. In the app, tap a card to lift it and tap it again to play; cards you may not play are dimmed.",
+        )),
+        GuideSection("Scoring", listOf(
+            "Card points plus 10 for the last trick are totalled for each team. In Hakam a round is worth 162 points (about 16 game points), in Sun 130 points which count double (about 26 game points). Points are divided by 10 and rounded (6 and over rounds up).",
+            "The team that bought must score more than the other team. If it does not, it gets nothing and the other team scores everything — so bid carefully.",
+            "Kaboot: a team that wins all 8 tricks scores 25 game points in Hakam or 44 in Sun.",
+        )),
+        GuideSection("Projects", listOf(
+            "Special combinations in your first 8 cards score bonus points. They are declared automatically and shown after the first trick.",
+            "Sira: three cards in a row of one suit (20). Fifty: four in a row (50). Hundred: five in a row, or four of a kind among 10, J, Q, K, A (100). Four aces in Sun are worth 200.",
+            "Only the team with the best project counts its projects. Baloot (the King and Queen of trump in Hakam, 20) always counts for the team that holds it.",
+        )),
+        GuideSection("AI levels", listOf(
+            "Easy partners and opponents bid on a rough feel and play legal cards without much planning.",
+            "Hard ones count cards, lead their master cards, draw trumps for their team, feed points to a winning partner and win tricks as cheaply as possible. Use the “AI” button to switch (it starts a new game).",
         )),
     ),
 )

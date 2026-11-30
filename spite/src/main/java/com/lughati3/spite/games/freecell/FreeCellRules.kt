@@ -11,6 +11,8 @@ data class FreeCellState(
     val cells: List<Card?>,
     val foundations: List<List<Card>>,
     val moves: Int = 0,
+    /** The number of this deal. */
+    val seed: Long = 0,
 ) {
     val isWon: Boolean get() = foundations.sumOf { it.size } == 52
 }
@@ -28,10 +30,14 @@ sealed interface FTarget {
 
 class FreeCellRules(private val random: Random = Random.Default) {
 
-    fun newGame(): FreeCellState {
-        val deck = Deck.standard52().shuffled(random)
+    /** A random deal (its number is remembered so the same layout can be dealt again). */
+    fun newGame(): FreeCellState = newGame(random.nextLong() and 0x7fffffffL)
+
+    /** The deal with this number: the same seed always gives the same layout. */
+    fun newGame(seed: Long): FreeCellState {
+        val deck = Deck.standard52().shuffled(Random(seed))
         val cascades = List(8) { col -> deck.filterIndexed { i, _ -> i % 8 == col } } // 7,7,7,7,6,6,6,6
-        return FreeCellState(cascades, List(4) { null }, List(4) { emptyList() })
+        return FreeCellState(cascades, List(4) { null }, List(4) { emptyList() }, seed = seed)
     }
 
     /** A run is descending in rank with alternating colours. */
@@ -84,7 +90,7 @@ class FreeCellRules(private val random: Random = Random.Default) {
             is FTarget.Cell -> cells = cells.mapIndexed { i, x -> if (i == target.slot) cards.single() else x }
             is FTarget.Foundation -> found = found.mapIndexed { i, p -> if (i == target.pile) p + cards else p }
         }
-        return FreeCellState(cascades, cells, found, s.moves + 1)
+        return FreeCellState(cascades, cells, found, s.moves + 1, s.seed)
     }
 
     fun autoToFoundation(s: FreeCellState, source: FSource): FreeCellState? {

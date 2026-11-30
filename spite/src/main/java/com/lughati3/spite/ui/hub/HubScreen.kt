@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.lughati3.spite.R
 import com.lughati3.spite.model.Card
 import com.lughati3.spite.model.GameId
-import com.lughati3.spite.ui.components.PlayingCard
+import com.lughati3.spite.ui.components.GameIcon
 import com.lughati3.spite.ui.theme.Gold
 
 @Composable
@@ -105,7 +105,7 @@ private fun GameTile(game: GameId, onClick: () -> Unit, onGuide: () -> Unit) {
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PlayingCard(Card(game.ordinal, game.iconRank, game.iconSuit), width = 60.dp)
+        GameIcon(game, width = 60.dp)
         Column(Modifier.padding(start = 16.dp)) {
             Text(game.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
             Text(game.tagline, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 2)

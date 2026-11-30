@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lughati3.spite.model.Card
 import com.lughati3.spite.model.GameId
-import com.lughati3.spite.ui.components.PlayingCard
+import com.lughati3.spite.ui.components.GameIcon
 import com.lughati3.spite.ui.theme.Gold
 
 /** Full-screen "How to play" page for one game. */
@@ -40,7 +40,7 @@ fun GuideScreen(game: GameId, onClose: () -> Unit) {
             Modifier.align(Alignment.TopCenter).widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PlayingCard(Card(game.ordinal, game.iconRank, game.iconSuit), width = 44.dp)
+                GameIcon(game, width = 44.dp)
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text("How to play", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                     Text(game.title, color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp)

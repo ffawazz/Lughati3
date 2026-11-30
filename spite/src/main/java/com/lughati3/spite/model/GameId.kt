@@ -19,4 +19,6 @@ enum class GameId(
     MEMORY("Memory", "Find the matching pairs in the fewest moves", "1 player", Rank.JACK, Suit.CLUBS, "moves"),
     BEDO("Bedo", "Arrange all your cards into sets before anyone else", "2–5 players", Rank.SEVEN, Suit.HEARTS),
     RUMMIKUB("Rummikub", "Build runs and groups on the table and empty your rack", "2–4 players", Rank.TEN, Suit.DIAMONDS),
+    UNO("Uno", "Match colour or number — be first to play your last card", "2–6 players", Rank.SEVEN, Suit.CLUBS),
+    BALOOT("بلوت Baloot", "The Saudi trick-taking game: bid Sun or Hakam with your partner", "You + AI partner vs 2 AIs", Rank.JACK, Suit.SPADES),
 }

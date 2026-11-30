@@ -98,6 +98,17 @@ class ScreenshotTest {
         save("hub")
     }
 
+    @Test fun baloot() {
+        val vm = (0..200).asSequence().map { com.lughati3.spite.games.baloot.BalootViewModel(kotlin.random.Random(it)) }.first { it.uiState.value.myBid }
+        rule.setContent { TakiTheme { com.lughati3.spite.games.baloot.BalootScreen(onHome = {}, onHelp = {}, vm = vm) } }
+        save("baloot")
+    }
+
+    @Test fun unoSetup() {
+        rule.setContent { TakiTheme { com.lughati3.spite.games.uno.UnoScreen(onHome = {}, onHelp = {}, vm = com.lughati3.spite.games.uno.UnoViewModel()) } }
+        save("uno_setup")
+    }
+
     @Test fun hearts() {
         rule.setContent { TakiTheme { com.lughati3.spite.games.hearts.HeartsScreen(onHome = {}, onHelp = {}, vm = com.lughati3.spite.games.hearts.HeartsViewModel()) } }
         save("hearts")

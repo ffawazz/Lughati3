@@ -49,7 +49,9 @@ fun FreeCellScreen(onHome: () -> Unit, onHelp: () -> Unit, vm: FreeCellViewModel
                 Box(Modifier.width(6.dp))
                 SmallButton("Auto ▲", vm::autoComplete)
                 Box(Modifier.width(6.dp))
-                SmallButton("New", vm::newGame)
+                SmallButton("Deals: ${ui.level.label}", vm::toggleLevel)
+                Box(Modifier.width(6.dp))
+                SmallButton("New", { vm.newGame() })
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -98,7 +100,7 @@ fun FreeCellScreen(onHome: () -> Unit, onHelp: () -> Unit, vm: FreeCellViewModel
             onDismissRequest = {},
             title = { Text("You won! 🎉") },
             text = { Text("Solved in ${g.moves} moves.") },
-            confirmButton = { TextButton(onClick = vm::newGame) { Text("New Game") } },
+            confirmButton = { TextButton(onClick = { vm.newGame() }) { Text("New Game") } },
         )
     }
 }
