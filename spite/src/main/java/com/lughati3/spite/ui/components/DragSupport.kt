@@ -26,7 +26,7 @@ data class DragState<S>(val source: S, val cards: List<Card>, val topLeft: Offse
 /**
  * Makes a composable a drag handle. Tapping still works (use alongside `clickable`): the drag only
  * starts after the touch-slop distance. [onStart] gets the element's top-left (root coords) and the
- * touch point inside it; [onDelta] gets each movement in pixels.
+ * touch point inside it; [onDelta] gets each movement in pixels (and [onMove], if given, the exact pointer position).
  */
 @Composable
 fun Modifier.dragSource(
@@ -34,18 +34,21 @@ fun Modifier.dragSource(
     onStart: (origin: Offset, touch: Offset) -> Unit,
     onDelta: (Offset) -> Unit,
     onEnd: () -> Unit,
+    /** Optional: the pointer's absolute position (root coordinates) on every move — exact, unlike summing [onDelta]. */
+    onMove: ((Offset) -> Unit)? = null,
 ): Modifier {
     var origin by remember { mutableStateOf(Offset.Zero) }
     val start by rememberUpdatedState(onStart)
     val delta by rememberUpdatedState(onDelta)
     val end by rememberUpdatedState(onEnd)
+    val move by rememberUpdatedState(onMove)
     return this
         .onGloballyPositioned { origin = it.positionInRoot() }
         .pointerInput(enabled) {
             if (enabled) {
                 detectDragGestures(
                     onDragStart = { touch -> start(origin, touch) },
-                    onDrag = { change, amount -> change.consume(); delta(amount) },
+                    onDrag = { change, amount -> change.consume(); delta(amount); move?.invoke(origin + change.position) },
                     onDragEnd = { end() },
                     onDragCancel = { end() },
                 )

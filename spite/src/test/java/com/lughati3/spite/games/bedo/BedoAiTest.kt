@@ -100,7 +100,7 @@ class BedoAiTest {
             val ai = ais.getValue(g.turn)
             g = when (g.phase) {
                 BedoPhase.TAKE -> (if (ai.wantsGround(g)) r.takeFromGround(g) else r.takeFromSide(g))!!
-                BedoPhase.DISCARD -> r.discard(g, ai.chooseDiscard(g))!!
+                BedoPhase.DISCARD -> r.declareWin(g) ?: r.discard(g, ai.chooseDiscard(g))!! // an AI declares as soon as it can
                 BedoPhase.OVER -> g
             }
             assertEquals(108, g.players.sumOf { it.hand.size } + g.drawPile.size + g.discard.size)
@@ -131,7 +131,7 @@ class BedoAiTest {
             val t0 = System.nanoTime()
             g = when (g.phase) {
                 BedoPhase.TAKE -> { val w = ai.wantsGround(g); (if (w) r.takeFromGround(g) else r.takeFromSide(g))!! }
-                BedoPhase.DISCARD -> r.discard(g, ai.chooseDiscard(g))!!
+                BedoPhase.DISCARD -> r.declareWin(g) ?: r.discard(g, ai.chooseDiscard(g))!!
                 BedoPhase.OVER -> g
             }
             if (isHard) { val ms = (System.nanoTime() - t0) / 1_000_000; worst = maxOf(worst, ms); total += ms; n++ }

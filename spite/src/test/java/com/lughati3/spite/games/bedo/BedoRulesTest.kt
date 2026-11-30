@@ -111,24 +111,52 @@ class BedoRulesTest {
             listOf(c(9, Suit.SPADES), c(9, Suit.HEARTS), c(9, Suit.CLUBS)) +
             listOf(c(1, Suit.SPADES), c(2, Suit.SPADES), c(3, Suit.SPADES))
 
-    @Test fun takingTheCardThatCompletesTheHandWinsAtOnceWithoutThrowing() {
+    @Test fun takingTheCompletingCardDoesNotWinByItselfYouMustDeclare() {
         val missing = c(4, Suit.SPADES)
         val g = rules.takeFromGround(table(almostWinning(), List(10) { c(2, Suit.CLUBS) }, ground = listOf(missing)))!!
-        assertTrue(g.isOver)
-        assertEquals(0, g.winner)
-        assertEquals(11, g.players[0].hand.size)
-        assertNull(rules.discard(g, missing))                         // nothing more to do
+        assertFalse(g.isOver)                                         // nothing automatic
+        assertEquals(BedoPhase.DISCARD, g.phase)
+        assertTrue(rules.canDeclare(g))
+        val won = rules.declareWin(g)!!
+        assertTrue(won.isOver)
+        assertEquals(0, won.winner)
+        assertEquals(11, won.players[0].hand.size)
+        assertNull(rules.discard(won, missing))                       // nothing more to do
     }
 
-    @Test fun drawingTheWinningCardFromTheSideAlsoWins() {
+    @Test fun drawingTheWinningCardFromTheSideAlsoNeedsADeclaration() {
         val g = rules.takeFromSide(table(almostWinning(), List(10) { c(2, Suit.CLUBS) }, side = listOf(c(9, Suit.DIAMONDS), c(4, Suit.SPADES))))!!
-        assertEquals(0, g.winner)
+        assertFalse(g.isOver)
+        assertEquals(0, rules.declareWin(g)!!.winner)
     }
 
-    @Test fun aCardThatDoesNotCompleteTheHandJustMovesToTheDiscardPhase() {
+    @Test fun aFalseDeclarationIsRejectedAndNothingChanges() {
         val g = rules.takeFromGround(table(almostWinning(), List(10) { c(2, Suit.CLUBS) }, ground = listOf(c(12, Suit.DIAMONDS))))!!
         assertFalse(g.isOver)
         assertEquals(BedoPhase.DISCARD, g.phase)
+        assertTrue(rules.canDeclare(g))                               // allowed to try...
+        assertNull(rules.declareWin(g))                               // ...but the hand isn't all sets: rejected
+        assertEquals(BedoPhase.DISCARD, g.phase)
+        assertNull(rules.discard(g, g.justTaken!!))                   // the card just taken from the ground can't go back...
+        assertNotNull(rules.discard(g, g.players[0].hand.first()))    // ...but the game goes on: the player throws another card
+    }
+
+    @Test fun youCannotDeclareBeforeTakingACard() {
+        // the starting player holds 11 and must throw first, even if those 11 happen to be all sets
+        val start = rules.newGame(seats(2))
+        assertFalse(rules.canDeclare(start))
+        assertNull(rules.declareWin(start))
+        // and not in the take phase either
+        val takePhase = table(almostWinning() + c(4, Suit.SPADES), List(10) { c(2, Suit.CLUBS) })
+        assertNull(rules.declareWin(takePhase))
+    }
+
+    @Test fun theDeclarationWindowClosesWhenYouThrow() {
+        var g = rules.takeFromSide(table(almostWinning(), List(10) { c(2, Suit.CLUBS) }, side = listOf(c(9, Suit.DIAMONDS))))!!
+        assertTrue(g.tookThisTurn)
+        g = rules.discard(g, g.players[0].hand.last())!!
+        assertFalse(g.tookThisTurn)
+        assertFalse(rules.canDeclare(g))
     }
 
     // ---------------------------------------------------------------- running out of cards
@@ -167,7 +195,7 @@ class BedoRulesTest {
                 check(steps++ < 20_000) { "seed $seed did not finish" }
                 g = when (g.phase) {
                     BedoPhase.TAKE -> (if (g.discard.isNotEmpty() && rnd.nextBoolean()) r.takeFromGround(g) else r.takeFromSide(g))!!
-                    BedoPhase.DISCARD -> r.discard(g, r.discardable(g).random(rnd))!!
+                    BedoPhase.DISCARD -> r.declareWin(g) ?: r.discard(g, r.discardable(g).random(rnd))!!
                     BedoPhase.OVER -> g
                 }
                 val total = g.players.sumOf { it.hand.size } + g.drawPile.size + g.discard.size

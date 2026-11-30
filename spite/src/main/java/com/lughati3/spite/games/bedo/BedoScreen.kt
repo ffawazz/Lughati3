@@ -1,9 +1,10 @@
 package com.lughati3.spite.games.bedo
 
-import com.lughati3.spite.model.SeatKind
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,22 +31,33 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lughati3.spite.model.Card
-import com.lughati3.spite.ui.components.CardStack
+import com.lughati3.spite.ui.components.DragState
 import com.lughati3.spite.ui.components.EmptySlot
 import com.lughati3.spite.ui.components.GameTopBar
 import com.lughati3.spite.ui.components.HandoffCover
@@ -53,9 +66,12 @@ import com.lughati3.spite.ui.components.PlayingCard
 import com.lughati3.spite.ui.components.SeatSetupList
 import com.lughati3.spite.ui.components.SmallButton
 import com.lughati3.spite.ui.components.StatusText
+import com.lughati3.spite.ui.components.dragSource
 import com.lughati3.spite.ui.theme.Gold
 import com.lughati3.spite.ui.theme.TakiAmber
 import com.lughati3.spite.ui.theme.TargetGreen
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun BedoScreen(onHome: () -> Unit, onHelp: () -> Unit, vm: BedoViewModel = viewModel()) {
@@ -72,7 +88,6 @@ private fun SetupScreen(ui: BedoUiState, vm: BedoViewModel, onHome: () -> Unit, 
             Text("Bedo", color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = 52.sp)
             Text("2–5 players · two decks and Jokers", color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp)
             Spacer(Modifier.height(22.dp))
-
             SeatSetupList(ui.setup, BedoRules.MIN_PLAYERS, BedoRules.MAX_PLAYERS, vm::cycleSeat, vm::removeSeat, vm::addSeat)
             Text(
                 "Tap a seat to switch it between a person (pass & play on this device), an Easy AI or a Hard AI.",
@@ -94,88 +109,346 @@ private fun SetupScreen(ui: BedoUiState, vm: BedoViewModel, onHome: () -> Unit, 
 
 // ====================================================================================== table
 
+/** Where a dragged hand card was let go. */
+private sealed interface Drop {
+    data object None : Drop
+    data class Insert(val anchor: Int, val after: Boolean) : Drop
+    data class NewGroup(val index: Int) : Drop
+}
+
+private const val CARD_STEP = 0.6f
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TableScreen(ui: BedoUiState, vm: BedoViewModel, onHome: () -> Unit, onHelp: () -> Unit) {
     val g = ui.game!!
     val hand = g.players.getOrNull(ui.viewer)?.hand ?: emptyList()
-    val arrangement = remember(hand) { BedoSets.arrange(hand) }
+    val byId = remember(hand) { hand.associateBy { it.id } }
     val takePhase = ui.isMyTurn && g.phase == BedoPhase.TAKE
+    val discardPhase = ui.isMyTurn && g.phase == BedoPhase.DISCARD
+    val density = LocalDensity.current
+    val slop = with(density) { 12.dp.toPx() }
+
+    // Where things are on screen, so drops and card flights can find them.
+    val rects = remember { HashMap<String, Rect>() }
+    var drag by remember { mutableStateOf<DragState<String>?>(null) }
+    var grab by remember { mutableStateOf(Offset.Zero) }
+    var finger by remember { mutableStateOf(Offset.Zero) }
+    var boardOrigin by remember { mutableStateOf(Offset.Zero) }
 
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 8.dp)) {
         val boardW = minOf(maxWidth, 980.dp)
-        val step = 0.6f
-        val segments = arrangement.sets.size + if (arrangement.loose.isNotEmpty()) 1 else 0
-        val chrome = 10.dp * segments + 8.dp * (segments - 1).coerceAtLeast(0)
+        val segments = ui.layout.size.coerceAtLeast(1)
+        val chrome = 12.dp * segments + 8.dp * (segments - 1)
         val hw = if (hand.isEmpty()) 80.dp
-        else minOf((boardW - 16.dp - chrome) / (segments + (hand.size - segments) * step), 112.dp).coerceAtLeast(34.dp)
-        val tableW = (hw * 0.95f)
+        else minOf((boardW - 16.dp - chrome) / (segments + (hand.size - segments) * CARD_STEP), 112.dp).coerceAtLeast(34.dp)
+        val tableW = hw * 0.95f
 
-        Column(Modifier.fillMaxHeight().width(boardW).align(Alignment.TopCenter), verticalArrangement = Arrangement.SpaceBetween) {
-            GameTopBar("Bedo", onHome, onHelp = onHelp) { SmallButton("New", vm::backToSetup) }
-
-            // ---- the other players
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                g.players.indices.filter { it != ui.viewer }.forEach { i ->
-                    Opponent(g, i, hw, Modifier.weight(1f))
-                }
+        /** The hand drop: next to a card (joining its group), or above the cards to start a new group. */
+        fun handDrop(finger: Offset, draggedId: Int): Drop {
+            val row = rects["handRow"] ?: return Drop.None
+            if (!Rect(row.left - slop * 3, row.top - slop * 7, row.right + slop * 3, row.bottom + slop * 2).contains(finger)) return Drop.None
+            val others = ui.layout.flatten().filter { it != draggedId }.mapNotNull { id -> rects["card:$id"]?.let { id to it } }
+            if (others.isEmpty()) return Drop.None
+            val cardsTop = others.minOf { it.second.top }
+            if (finger.y < cardsTop) {
+                val index = ui.layout.indices.count { i -> (rects["group:$i"]?.center?.x ?: 0f) < finger.x }
+                return Drop.NewGroup(index)
             }
+            val (id, r) = others.minBy { abs(finger.x - it.second.center.x) }
+            return Drop.Insert(id, after = finger.x > r.center.x)
+        }
 
-            // ---- the table: side pile, the ground, and earlier throws
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CardStack(
-                        top = null, count = g.drawPile.size, width = tableW, faceDown = g.drawPile.isNotEmpty(),
-                        emptyLabel = "∅", showCount = true, highlighted = takePhase,
-                        onClick = if (takePhase) vm::onTakeSide else null,
-                    )
-                    Text("Side pile", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                }
-                Spacer(Modifier.width(28.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val top = g.discard.lastOrNull()
-                    if (top == null) EmptySlot(tableW, label = "")
-                    else PlayingCard(top, tableW, highlighted = takePhase, onClick = if (takePhase) vm::onTakeGround else null)
-                    Text("Ground", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                }
-                Spacer(Modifier.width(28.dp))
-                Column(Modifier.widthIn(max = 260.dp)) {
-                    Text("Earlier throws", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        g.discard.dropLast(1).takeLast(10).reversed().forEach { MiniCard(it, 24.dp) }
+        fun overHand(finger: Offset) = rects["handArea"]?.let { Rect(it.left - slop * 3, it.top - slop * 5, it.right + slop * 3, it.bottom + slop * 3).contains(finger) } == true
+
+        fun endDrag() {
+            val d = drag ?: return
+            drag = null
+            when {
+                d.source == "side" -> if (takePhase && overHand(finger)) vm.onTakeSide()
+                d.source == "ground" -> if (takePhase && overHand(finger)) vm.onTakeGround()
+                d.source.startsWith("card:") -> {
+                    val id = d.source.removePrefix("card:").toInt()
+                    val card = byId[id] ?: return
+                    val ground = rects["ground"]
+                    if (discardPhase && ground != null && ground.inflate(slop * 2).contains(finger)) vm.onDiscardCard(card)
+                    else when (val drop = handDrop(finger, id)) {
+                        is Drop.Insert -> vm.moveCard(id, drop.anchor, drop.after)
+                        is Drop.NewGroup -> vm.moveToNewGroup(id, drop.index)
+                        Drop.None -> Unit
                     }
                 }
             }
+        }
 
-            StatusText(ui.message.ifEmpty { " " }, Modifier.align(Alignment.CenterHorizontally))
+        fun beginDrag(source: String, card: Card, origin: Offset, touch: Offset) {
+            grab = touch
+            finger = origin + touch
+            drag = DragState(source, listOf(card), origin)
+        }
 
-            // ---- your hand, arranged into sets
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                if (hand.isEmpty()) {
-                    Text("Watching…", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(24.dp))
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                        arrangement.sets.forEach { set -> CardGroup(set, hw, step, ui, g, inSet = true, vm = vm) }
-                        if (arrangement.loose.isNotEmpty()) CardGroup(arrangement.loose, hw, step, ui, g, inSet = false, vm = vm)
+        /** The finger is at [at] (root coordinates): the floating card follows it, keeping the grab point under the finger. */
+        fun moveDrag(at: Offset) {
+            finger = at
+            drag = drag?.copy(topLeft = at - grab)
+        }
+
+        // preview for the new-group drop zone
+        val draggingHandCard = drag?.source?.startsWith("card:") == true
+        val newGroupHover = draggingHandCard && drag?.let { d ->
+            handDrop(finger, d.source.removePrefix("card:").toInt()) is Drop.NewGroup
+        } == true
+
+        Box(Modifier.fillMaxSize().onGloballyPositioned { boardOrigin = it.positionInRoot() }) {
+            Column(Modifier.fillMaxHeight().width(boardW).align(Alignment.TopCenter).padding(bottom = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                GameTopBar("Bedo", onHome, onHelp = onHelp) { SmallButton("New", vm::backToSetup) }
+
+                // ---- the other players
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    g.players.indices.filter { it != ui.viewer }.forEach { i ->
+                        Opponent(g, i, hw, Modifier.weight(1f).onGloballyPositioned { rects[Spot.seat(i)] = it.boundsInRoot() })
                     }
-                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val covered = hand.size - arrangement.loose.size
-                        Text("In sets: $covered of ${hand.size} cards", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
-                        Spacer(Modifier.width(16.dp))
+                }
+
+                // ---- the table: the side pile, the ground, and the declare button on the side
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        SidePile(
+                            count = g.drawPile.size, width = tableW, highlighted = takePhase,
+                            hideTop = drag?.source == "side",
+                            modifier = Modifier.onGloballyPositioned { rects[Spot.SIDE] = it.boundsInRoot() },
+                            onClick = if (takePhase) vm::onTakeSide else null,
+                            dragEnabled = takePhase,
+                            onDragStart = { origin, touch -> beginDrag("side", Card(-1, null, null), origin, touch) },
+                            onDragMove = ::moveDrag, onDragEnd = ::endDrag,
+                        )
+                        Text("Side pile · ${g.drawPile.size}", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+                    Spacer(Modifier.width(36.dp))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        GroundPile(
+                            cards = g.discard, width = tableW, highlighted = takePhase,
+                            hideTop = drag?.source == "ground",
+                            modifier = Modifier.onGloballyPositioned { rects[Spot.GROUND] = it.boundsInRoot() },
+                            onClick = if (takePhase) vm::onTakeGround else null,
+                            dragEnabled = takePhase,
+                            onDragStart = { origin, touch -> g.discard.lastOrNull()?.let { beginDrag("ground", it, origin, touch) } },
+                            onDragMove = ::moveDrag, onDragEnd = ::endDrag,
+                        )
+                        Text("Ground", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+                    Spacer(Modifier.width(36.dp))
+                    // the win declaration is its own button, never automatic
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 170.dp)) {
                         Button(
-                            onClick = vm::onThrowSelected,
-                            enabled = ui.isMyTurn && g.phase == BedoPhase.DISCARD && ui.selected != null,
-                            colors = ButtonDefaults.buttonColors(containerColor = TakiAmber, contentColor = Color.Black),
-                        ) { Text("Throw selected card", fontWeight = FontWeight.Bold) }
+                            onClick = vm::onDeclareWin,
+                            enabled = discardPhase && g.tookThisTurn,
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black),
+                        ) { Text("Declare win", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
+                        Text(
+                            "after taking a card, when all 11 are in sets",
+                            color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp, textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+
+                StatusText(ui.message.ifEmpty { " " }, Modifier.align(Alignment.CenterHorizontally))
+
+                // ---- your hand, arranged by you
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth().onGloballyPositioned { rects["handArea"] = it.boundsInRoot() }
+                        .onGloballyPositioned { rects[Spot.HAND] = it.boundsInRoot() },
+                ) {
+                    if (hand.isEmpty()) {
+                        Text("Watching…", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(24.dp))
+                    } else {
+                        Text(
+                            if (newGroupHover) "Drop here to start a new group"
+                            else "Drag cards to arrange them · drop on a card to join its group · drop above the cards for a new group" +
+                                if (discardPhase) " · drag a card to the ground to throw it" else "",
+                            color = if (newGroupHover) Gold else Color.White.copy(alpha = 0.6f), fontSize = 11.sp, textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(bottom = 2.dp),
+                        )
+                        Row(
+                            Modifier.onGloballyPositioned { rects["handRow"] = it.boundsInRoot() },
+                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom,
+                        ) {
+                            ui.layout.forEachIndexed { gi, ids ->
+                                HandGroup(
+                                    cards = ids.mapNotNull { byId[it] }, index = gi, hw = hw, ui = ui, g = g, vm = vm, rects = rects,
+                                    draggingId = drag?.source?.takeIf { it.startsWith("card:") }?.removePrefix("card:")?.toInt(),
+                                    onDragStart = { card, origin, touch -> beginDrag("card:${card.id}", card, origin, touch) },
+                                    onDragMove = ::moveDrag, onDragEnd = ::endDrag,
+                                )
+                            }
+                        }
+                        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SmallButton("Sort by suit", { vm.sortHand(bySuit = true) })
+                            SmallButton("Sort by number", { vm.sortHand(bySuit = false) })
+                            Button(
+                                onClick = vm::onThrowSelected,
+                                enabled = discardPhase && ui.selected != null,
+                                colors = ButtonDefaults.buttonColors(containerColor = TakiAmber, contentColor = Color.Black),
+                            ) { Text("Throw selected card", fontWeight = FontWeight.Bold) }
+                        }
                     }
                 }
             }
+
+            // ---- floating things: the card being dragged, and cards sliding across the table
+            drag?.let { d ->
+                val card = d.cards.first()
+                val faceDown = d.source == "side"
+                Box(Modifier.offset { IntOffset((d.topLeft.x - boardOrigin.x).roundToInt(), (d.topLeft.y - boardOrigin.y).roundToInt()) }) {
+                    PlayingCard(card, if (d.source.startsWith("card:")) hw else tableW, faceDown = faceDown, selected = true)
+                }
+            }
+            FlightLayer(ui.flight, rects, boardOrigin, hw)
         }
     }
 
     if (ui.handoff) HandoffCover(g.current.name, ui.message, vm::onHandoffConfirmed)
     if (g.isOver) ResultDialog(g, vm)
 }
+
+// ====================================================================================== the hand
+
+/** One group of cards in the player's own arrangement. The game doesn't tell you whether it is a set. */
+@Composable
+private fun HandGroup(
+    cards: List<Card>, index: Int, hw: Dp, ui: BedoUiState, g: BedoState, vm: BedoViewModel,
+    rects: MutableMap<String, Rect>, draggingId: Int?,
+    onDragStart: (Card, Offset, Offset) -> Unit, onDragMove: (Offset) -> Unit, onDragEnd: () -> Unit,
+) {
+    val width = hw + hw * CARD_STEP * (cards.size - 1).coerceAtLeast(0)
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        Modifier
+            .onGloballyPositioned { rects["group:$index"] = it.boundsInRoot() }
+            .background(Color(0x22000000), shape)
+            .border(1.dp, Color(0x33FFFFFF), shape)
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+    ) {
+        Box(Modifier.width(width).height(hw * 1.4f + 14.dp).padding(top = 14.dp)) {
+            cards.forEachIndexed { i, card ->
+                val blocked = g.phase == BedoPhase.DISCARD && g.justTaken?.id == card.id
+                PlayingCard(
+                    card, hw,
+                    Modifier
+                        .offset(x = hw * CARD_STEP * i)
+                        .onGloballyPositioned { rects["card:${card.id}"] = it.boundsInRoot() }
+                        .alpha(if (draggingId == card.id) 0f else if (blocked) 0.55f else 1f)
+                        .dragSource(
+                            enabled = !ui.handoff,
+                            onStart = { origin, touch -> onDragStart(card, origin, touch) },
+                            onDelta = {}, onMove = onDragMove, onEnd = onDragEnd,
+                        ),
+                    selected = ui.selected == card,
+                    highlighted = ui.newCard == card && ui.selected != card,
+                    highlightColor = TargetGreen,
+                    onClick = { vm.onCardTapped(card) },
+                )
+            }
+        }
+    }
+}
+
+// ====================================================================================== the piles
+
+/**
+ * The side pile: a thick deck of face-down cards with the top few slid out to one side, like a real stack, so it is clear
+ * you draw by sliding the top card off.
+ */
+@Composable
+private fun SidePile(
+    count: Int, width: Dp, highlighted: Boolean, hideTop: Boolean, modifier: Modifier,
+    onClick: (() -> Unit)?, dragEnabled: Boolean,
+    onDragStart: (Offset, Offset) -> Unit, onDragMove: (Offset) -> Unit, onDragEnd: () -> Unit,
+) {
+    Box(modifier.size(width * 1.5f, width * 1.4f + 10.dp)) {
+        if (count == 0) {
+            EmptySlot(width, Modifier.align(Alignment.CenterStart), label = "∅")
+            return@Box
+        }
+        val thickness = ((count + 9) / 10).coerceIn(1, 6)
+        repeat(thickness) { i ->
+            PlayingCard(null, width, Modifier.offset(x = 1.5.dp * i, y = 8.dp - 1.5.dp * i), faceDown = true)
+        }
+        val slid = minOf(3, count)
+        val base = 1.5.dp * thickness
+        for (k in 0 until slid) {
+            val top = k == slid - 1
+            PlayingCard(
+                null, width,
+                Modifier
+                    .offset(x = base + width * 0.2f * (k + 1), y = 4.dp - 1.dp * k)
+                    .rotate(2f * (k + 1))
+                    .alpha(if (top && hideTop) 0f else 1f)
+                    .then(if (top) Modifier.testTag("side-pile-top").dragSource(dragEnabled, onDragStart, {}, onDragEnd, onMove = onDragMove) else Modifier),
+                faceDown = true,
+                highlighted = top && highlighted,
+                onClick = if (top) onClick else null,
+            )
+        }
+    }
+}
+
+/** Where the cards land: thrown on top of each other at slightly different angles, with earlier throws peeking out. */
+@Composable
+private fun GroundPile(
+    cards: List<Card>, width: Dp, highlighted: Boolean, hideTop: Boolean, modifier: Modifier,
+    onClick: (() -> Unit)?, dragEnabled: Boolean,
+    onDragStart: (Offset, Offset) -> Unit, onDragMove: (Offset) -> Unit, onDragEnd: () -> Unit,
+) {
+    Box(modifier.size(width * 1.6f, width * 1.4f + 28.dp), contentAlignment = Alignment.Center) {
+        if (cards.isEmpty()) {
+            EmptySlot(width, label = "")
+            return@Box
+        }
+        val shown = cards.takeLast(7)
+        shown.forEachIndexed { i, card ->
+            val top = i == shown.lastIndex
+            val h = card.id * 2654435761L
+            val dx = (((h shr 3) % 23).toInt() - 11) * 0.9f
+            val dy = (((h shr 9) % 19).toInt() - 9) * 0.8f
+            val turn = (((h shr 15) % 31).toInt() - 15).toFloat()
+            PlayingCard(
+                card, width,
+                Modifier
+                    .offset(x = dx.dp, y = dy.dp)
+                    .rotate(turn)
+                    .alpha(if (top && hideTop) 0f else 1f)
+                    .then(if (top) Modifier.dragSource(dragEnabled, onDragStart, {}, onDragEnd, onMove = onDragMove) else Modifier),
+                highlighted = top && highlighted,
+                onClick = if (top) onClick else null,
+            )
+        }
+    }
+}
+
+/** A card sliding across the table from where it was to where it went. */
+@Composable
+private fun FlightLayer(flight: Flight?, rects: Map<String, Rect>, boardOrigin: Offset, width: Dp) {
+    if (flight == null) return
+    val progress = remember(flight.id) { Animatable(0f) }
+    LaunchedEffect(flight.id) { progress.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
+    val from = rects[flight.from]?.center ?: return
+    val to = rects[flight.to]?.center ?: return
+    if (progress.value >= 1f) return
+    val density = LocalDensity.current
+    val halfW = with(density) { width.toPx() } / 2
+    val halfH = halfW * 1.4f
+    val t = progress.value
+    val x = from.x + (to.x - from.x) * t - boardOrigin.x - halfW
+    val y = from.y + (to.y - from.y) * t - boardOrigin.y - halfH
+    Box(Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }.rotate(8f * (1f - t))) {
+        PlayingCard(flight.card, width, faceDown = flight.faceDown)
+    }
+}
+
+// ====================================================================================== opponents and overlays
 
 /** An opponent: name, how many cards they hold, and the cards they visibly picked up from the ground. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -205,37 +478,6 @@ private fun Opponent(g: BedoState, seat: Int, hw: Dp, modifier: Modifier) {
     }
 }
 
-/** A run of overlapping cards: a finished set (outlined) or the cards that are not in any set yet. */
-@Composable
-private fun CardGroup(cards: List<Card>, hw: Dp, step: Float, ui: BedoUiState, g: BedoState, inSet: Boolean, vm: BedoViewModel) {
-    val width = hw + hw * step * (cards.size - 1)
-    val shape = RoundedCornerShape(10.dp)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(if (inSet) "set" else "not in a set", color = if (inSet) Gold else Color.White.copy(alpha = 0.6f), fontSize = 10.sp)
-        Box(
-            Modifier
-                .then(if (inSet) Modifier.background(Color(0x33FFD54F), shape).border(1.5.dp, Gold.copy(alpha = 0.8f), shape) else Modifier)
-                .padding(horizontal = 5.dp, vertical = 3.dp),
-        ) {
-            Box(Modifier.width(width).height(hw * 1.4f + 14.dp).padding(top = 14.dp)) {
-                cards.forEachIndexed { i, card ->
-                    val blocked = g.phase == BedoPhase.DISCARD && g.justTaken?.id == card.id
-                    PlayingCard(
-                        card, hw,
-                        Modifier.offset(x = hw * step * i).alpha(if (blocked) 0.55f else 1f),
-                        selected = ui.selected == card,
-                        highlighted = ui.newCard == card && ui.selected != card,
-                        highlightColor = TargetGreen,
-                        onClick = { vm.onCardTapped(card) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-// ====================================================================================== overlays
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ResultDialog(g: BedoState, vm: BedoViewModel) {
@@ -249,7 +491,7 @@ private fun ResultDialog(g: BedoState, vm: BedoViewModel) {
                 if (winner == null) {
                     Text("The side pile ran out too many times and nobody could finish.")
                 } else {
-                    Text("All ${winner.hand.size} cards are in sets:")
+                    Text("${winner.name} declared a win — all ${winner.hand.size} cards are in sets:")
                     sets?.forEach { set ->
                         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             set.forEach { MiniCard(it, 30.dp) }

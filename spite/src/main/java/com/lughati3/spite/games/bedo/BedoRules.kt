@@ -29,6 +29,7 @@ enum class BedoPhase {
  *  - [drawPile]: the "side" cards, face down; the last element is the top.
  *  - [discard]: the "ground"; the last element is the latest card thrown.
  *  - [justTaken]: the card taken from the ground this turn; it may not be thrown straight back.
+ *  - [tookThisTurn]: a card has been taken this turn; only then can a win be declared.
  *  - [known]: per seat, the cards that player took from the ground and still holds (everybody saw them).
  */
 data class BedoState(
@@ -38,6 +39,8 @@ data class BedoState(
     val turn: Int,
     val phase: BedoPhase,
     val justTaken: Card? = null,
+    /** The current player has taken a card this turn (so they now hold 11 and may declare a win). */
+    val tookThisTurn: Boolean = false,
     val known: List<List<Card>>,
     val winner: Int? = null,
     val reshuffles: Int = 0,
@@ -54,7 +57,8 @@ data class BedoState(
  *
  * Two decks plus 4 Jokers (108 cards). Everyone gets 10 cards, except the player who starts, who gets 11 and
  * begins by throwing one on the ground. After that a turn is: take the card the previous player threw OR the top of
- * the side pile, then either win (all 11 cards in sets) or throw one card on the ground.
+ * the side pile, then either declare a win (all 11 cards in sets; a false declaration is rejected) or throw one card
+ * on the ground.
  */
 class BedoRules(private val random: Random = Random.Default) {
 
@@ -106,10 +110,23 @@ class BedoRules(private val random: Random = Random.Default) {
         return afterTaking(taken)
     }
 
-    /** After taking a card the player holds 11: if they are all in sets, that wins; otherwise one must go. */
-    private fun afterTaking(s: BedoState): BedoState =
-        if (BedoSets.canWin(s.current.hand)) s.copy(phase = BedoPhase.OVER, winner = s.turn)
-        else s.copy(phase = BedoPhase.DISCARD)
+    /**
+     * After taking a card the player holds 11. Nothing happens automatically: they may [declareWin] if all 11 are in
+     * sets, otherwise they must throw one card.
+     */
+    private fun afterTaking(s: BedoState): BedoState = s.copy(phase = BedoPhase.DISCARD, tookThisTurn = true)
+
+    /** Can the current player declare a win right now (after taking a card, before throwing)? */
+    fun canDeclare(s: BedoState): Boolean = s.phase == BedoPhase.DISCARD && s.tookThisTurn
+
+    /**
+     * The current player declares that all 11 cards are arranged in sets. If they really are, the game is won; if not the
+     * declaration is rejected (null) and nothing changes — the player still has to throw a card.
+     */
+    fun declareWin(s: BedoState): BedoState? {
+        if (!canDeclare(s)) return null
+        return if (BedoSets.canWin(s.current.hand)) s.copy(phase = BedoPhase.OVER, winner = s.turn) else null
+    }
 
     /** Throw [card] on the ground; the turn passes to the next player. */
     fun discard(s: BedoState, card: Card): BedoState? {
@@ -123,6 +140,7 @@ class BedoRules(private val random: Random = Random.Default) {
             turn = next,
             phase = BedoPhase.TAKE,
             justTaken = null,
+            tookThisTurn = false,
             turnsPlayed = s.turnsPlayed + 1,
         ).withHand(s.turn, s.current.hand - card)
     }
