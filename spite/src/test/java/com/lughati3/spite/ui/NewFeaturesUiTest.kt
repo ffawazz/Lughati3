@@ -3,6 +3,8 @@ package com.lughati3.spite.ui
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsDisplayed
 import com.lughati3.spite.games.memory.MemoryScreen
@@ -60,8 +62,14 @@ class NewFeaturesUiTest {
     @Test fun historyScreenListsRecords() {
         History.init(InMemoryHistoryStore())
         History.record(GameId.MEMORY, Outcome.WIN, "Easy · 11 moves · 0:42", score = 11, variant = "Easy")
+        History.record(GameId.HEARTS, Outcome.LOSS, "4 rounds", score = 104)
         rule.setContent { HistoryScreen(onClose = {}) }
+        // the list is long (a summary card per game), so use the game filter chip to show just Memory
+        rule.onAllNodesWithText("Memory").onFirst().performClick()
+        rule.waitForIdle()
         rule.onNodeWithText("Memory — Easy · 11 moves · 0:42").assertIsDisplayed()
         rule.onNodeWithText("WIN").assertIsDisplayed()
+        // the Hearts record is filtered out
+        assertEquals(0, rule.onAllNodesWithText("Hearts — 4 rounds").fetchSemanticsNodes().size)
     }
 }

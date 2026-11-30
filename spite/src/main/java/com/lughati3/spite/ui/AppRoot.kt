@@ -14,6 +14,7 @@ import com.lughati3.spite.games.klondike.KlondikeScreen
 import com.lughati3.spite.model.GameId
 import com.lughati3.spite.games.bedo.BedoScreen
 import com.lughati3.spite.games.memory.MemoryScreen
+import com.lughati3.spite.games.rummikub.RummikubScreen
 import com.lughati3.spite.ui.help.GuideScreen
 import com.lughati3.spite.ui.history.HistoryScreen
 import com.lughati3.spite.ui.hub.HubScreen
@@ -48,6 +49,7 @@ fun AppRoot() {
         GameId.CRAZY_EIGHTS -> CrazyEightsScreen(onHome = home, onHelp = help)
         GameId.MEMORY -> MemoryScreen(onHome = home, onHelp = help)
         GameId.BEDO -> BedoScreen(onHome = home, onHelp = help)
+        GameId.RUMMIKUB -> RummikubScreen(onHome = home, onHelp = help)
     }
 
     guide?.let { GuideScreen(it, onClose = { guide = null }) }

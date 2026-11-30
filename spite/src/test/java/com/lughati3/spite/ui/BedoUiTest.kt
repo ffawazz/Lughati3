@@ -1,5 +1,6 @@
 package com.lughati3.spite.ui
 
+import com.lughati3.spite.model.SeatKind
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -14,7 +15,6 @@ import com.lughati3.spite.games.bedo.BedoState
 import com.lughati3.spite.games.bedo.BedoUiState
 import com.lughati3.spite.games.bedo.BedoViewModel
 import com.lughati3.spite.games.bedo.Seat
-import com.lughati3.spite.games.bedo.SeatKind
 import com.lughati3.spite.model.Card
 import com.lughati3.spite.model.Rank
 import com.lughati3.spite.model.Suit

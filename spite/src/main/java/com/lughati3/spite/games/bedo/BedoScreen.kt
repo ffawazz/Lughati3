@@ -1,5 +1,6 @@
 package com.lughati3.spite.games.bedo
 
+import com.lughati3.spite.model.SeatKind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,8 +47,10 @@ import com.lughati3.spite.model.Card
 import com.lughati3.spite.ui.components.CardStack
 import com.lughati3.spite.ui.components.EmptySlot
 import com.lughati3.spite.ui.components.GameTopBar
+import com.lughati3.spite.ui.components.HandoffCover
 import com.lughati3.spite.ui.components.MiniCard
 import com.lughati3.spite.ui.components.PlayingCard
+import com.lughati3.spite.ui.components.SeatSetupList
 import com.lughati3.spite.ui.components.SmallButton
 import com.lughati3.spite.ui.components.StatusText
 import com.lughati3.spite.ui.theme.Gold
@@ -70,30 +73,7 @@ private fun SetupScreen(ui: BedoUiState, vm: BedoViewModel, onHome: () -> Unit, 
             Text("2–5 players · two decks and Jokers", color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp)
             Spacer(Modifier.height(22.dp))
 
-            ui.setup.forEachIndexed { i, kind ->
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp).background(Color(0x55000000), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Seat ${i + 1}", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Button(
-                        onClick = { vm.cycleSeat(i) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = when (kind) { SeatKind.HUMAN -> Gold; SeatKind.EASY -> TargetGreen; SeatKind.HARD -> Color(0xFFE53935) },
-                            contentColor = if (kind == SeatKind.HARD) Color.White else Color.Black,
-                        ),
-                    ) { Text(kind.label, fontWeight = FontWeight.Bold) }
-                    if (ui.setup.size > BedoRules.MIN_PLAYERS) {
-                        Text("✕", color = Color.White.copy(alpha = 0.8f), fontSize = 20.sp,
-                            modifier = Modifier.padding(start = 12.dp).clickable { vm.removeSeat(i) }.padding(6.dp))
-                    }
-                }
-            }
-            if (ui.setup.size < BedoRules.MAX_PLAYERS) {
-                OutlinedButton(onClick = vm::addSeat, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    Text("+ Add a player", color = Color.White)
-                }
-            }
+            SeatSetupList(ui.setup, BedoRules.MIN_PLAYERS, BedoRules.MAX_PLAYERS, vm::cycleSeat, vm::removeSeat, vm::addSeat)
             Text(
                 "Tap a seat to switch it between a person (pass & play on this device), an Easy AI or a Hard AI.",
                 color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp, textAlign = TextAlign.Center,
@@ -255,25 +235,6 @@ private fun CardGroup(cards: List<Card>, hw: Dp, step: Float, ui: BedoUiState, g
 }
 
 // ====================================================================================== overlays
-
-/** Opaque cover between people on a shared device so nobody sees a hand that is not theirs. */
-@Composable
-private fun HandoffCover(name: String, lastMessage: String, onReady: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().background(Color(0xFF0B1F14)).pointerInput(Unit) {}.safeDrawingPadding().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (lastMessage.isNotBlank()) Text(lastMessage, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(24.dp))
-        Text("Pass the device to", color = Color.White, fontSize = 18.sp)
-        Text(name, color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = 36.sp)
-        Spacer(Modifier.height(24.dp))
-        Button(onClick = onReady, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) {
-            Text("I'm ready — show my cards", fontWeight = FontWeight.Bold)
-        }
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

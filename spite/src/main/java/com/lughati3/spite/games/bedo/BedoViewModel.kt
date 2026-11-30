@@ -6,6 +6,7 @@ import com.lughati3.spite.history.History
 import com.lughati3.spite.history.Outcome
 import com.lughati3.spite.model.Card
 import com.lughati3.spite.model.GameId
+import com.lughati3.spite.model.SeatKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -16,13 +17,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** What kind of player sits on a chair when setting up a game. */
-enum class SeatKind(val label: String) {
-    HUMAN("Person"), EASY("AI · Easy"), HARD("AI · Hard");
-
-    val next: SeatKind get() = entries[(ordinal + 1) % entries.size]
-}
 
 data class BedoUiState(
     /** The chairs chosen on the setup screen. */

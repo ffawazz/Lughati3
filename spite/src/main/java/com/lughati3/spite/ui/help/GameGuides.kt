@@ -15,6 +15,7 @@ fun guideFor(game: GameId): Guide = when (game) {
     GameId.CRAZY_EIGHTS -> CRAZY_EIGHTS
     GameId.MEMORY -> MEMORY
     GameId.BEDO -> BEDO
+    GameId.RUMMIKUB -> RUMMIKUB
 }
 
 private val BANK = Guide(
@@ -276,6 +277,55 @@ private val BEDO = Guide(
             "Keep pairs and near-runs (like 6♦ 8♦) — one card from the ground or the side completes them.",
             "Watch what others pick up from the ground, and try not to throw them the card they need.",
             "You must have all 11 cards in sets, so keep your hand flexible: fewer loose cards means more cards that could win it.",
+        )),
+    ),
+)
+
+private val RUMMIKUB = Guide(
+    summary = "Rummikub is a tile game for 2 to 4 players. Build runs and groups on the table and be the first to get rid of all the tiles on your rack.",
+    sections = listOf(
+        GuideSection("Goal", listOf(
+            "Be the first player to play every tile from your rack onto the table.",
+            "If the pool is empty and nobody can play any more, the player with the lowest rack total wins.",
+        )),
+        GuideSection("The tiles", listOf(
+            "106 tiles: the numbers 1 to 13 in four colours (black, blue, red, orange), two of each, plus 2 Jokers.",
+            "Everyone gets 14 tiles on their rack. The rest are the pool, face down.",
+            "A Joker is wild: it stands in for any tile.",
+        )),
+        GuideSection("Melds", listOf(
+            "The table is made of melds. A meld is either:",
+            "A run — 3 or more tiles of the same colour in number order, such as blue 4-5-6-7. The 1 is always the lowest tile: 12-13-1 is not a run.",
+            "A group — 3 or 4 tiles of the same number in different colours, such as 9 black, 9 blue, 9 red.",
+            "A meld may contain Jokers (for example red 5, Joker, red 7).",
+        )),
+        GuideSection("Your turn", listOf(
+            "On your turn you either play or draw.",
+            "Play: lay down tiles from your rack. You may also rearrange the tiles already on the table in any way you like — split runs, move tiles between melds, and so on — as long as, when you finish, every meld on the table is valid, no tile has been taken off the table, and at least one tile came from your rack.",
+            "Draw: if you can't or don't want to play, take one tile from the pool. That ends your turn (any changes you tried on the table are put back).",
+            "If you take a Joker out of a meld you must use it again in the same turn, because no tile may leave the table.",
+        )),
+        GuideSection("Your first play (opening)", listOf(
+            "Before you have played anything, your first play must be worth at least 30 points, made only from tiles on your own rack.",
+            "Points are the numbers on the tiles; a Joker counts as the tile it stands for. Several melds can add up to 30 (for example 4-5-6 of one colour is 15 plus 8-9-10 is 27).",
+            "On that first play you may not add to or change the melds already on the table. After it, you can rearrange freely on later turns.",
+        )),
+        GuideSection("On screen", listOf(
+            "Tap tiles to pick them up (you can pick up several, on the table or on your rack). Then tap a meld to put them there, or tap “+ New meld” to start a new one.",
+            "Melds you have changed are outlined in green when they are valid and in red when they are not. A message tells you what is wrong. Tiles you placed this turn have a green edge.",
+            "“Back to rack” returns tiles you placed this turn. “Undo changes” puts the whole table back as it was at the start of your turn.",
+            "When the message bar is clear, press “Play this arrangement”. Or press “Draw a tile”.",
+            "With several people on one device, a cover screen hides each rack until the next person taps “I'm ready”.",
+        )),
+        GuideSection("Easy and Hard AI", listOf(
+            "Easy opens with 30 points from its rack, adds single tiles to melds on the table and lays down new melds. It never rearranges the table, so it often has to draw.",
+            "Hard looks at all the tiles on the table together with its rack and searches for the rearrangement that gets the most of its tiles out. It splits runs, borrows tiles from melds and keeps its Jokers unless using one pays off.",
+        )),
+        GuideSection("Tips", listOf(
+            "Look for tiles on the table that could be used to complete a new meld if you rearrange: a long run can often be split in two to free a tile for a group.",
+            "Keep your Jokers for when they let you empty your rack or complete an opening.",
+            "Open as early as you can: until you have opened you cannot use any tile on the table.",
+            "Don't be afraid to draw: you can always try again next turn.",
         )),
     ),
 )

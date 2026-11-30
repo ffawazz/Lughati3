@@ -21,6 +21,12 @@ import com.lughati3.spite.games.bedo.BedoUiState
 import com.lughati3.spite.games.bedo.BedoViewModel
 import com.lughati3.spite.games.bedo.Seat
 import com.lughati3.spite.games.klondike.KlondikeViewModel
+import com.lughati3.spite.games.rummikub.RPlayer
+import com.lughati3.spite.games.rummikub.RState
+import com.lughati3.spite.games.rummikub.RTile
+import com.lughati3.spite.games.rummikub.RUiState
+import com.lughati3.spite.games.rummikub.RummikubScreen
+import com.lughati3.spite.games.rummikub.RummikubViewModel
 import com.lughati3.spite.history.Outcome
 import com.lughati3.spite.model.Card
 import com.lughati3.spite.model.GameId
@@ -195,6 +201,40 @@ class ScreenshotTest {
         val vm = BedoViewModel(BedoUiState(game = game, viewer = 0, newCard = mine[8], message = "You drew 5♠. Now throw one card on the ground."))
         rule.setContent { TakiTheme { BedoScreen(onHome = {}, onHelp = {}, vm = vm) } }
         save("bedo_table")
+    }
+
+    @Test fun rummikubTable() {
+        var id = 100
+        fun t(n: Int, c: Int) = RTile(id++, n, c)
+        val joker = { RTile(id++, 0, -1) }
+        val onTable = listOf(
+            listOf(t(3, 1), t(4, 1), t(5, 1), t(6, 1)),
+            listOf(t(9, 0), t(9, 2), t(9, 3)),
+            listOf(t(10, 2), joker(), t(12, 2), t(13, 2)),
+            listOf(t(1, 3), t(2, 3), t(3, 3)),
+        )
+        val mine = listOf(t(7, 1), t(11, 0), t(8, 1), t(2, 0), t(5, 2), t(13, 0), t(6, 3), t(1, 2), t(12, 3), t(4, 0), joker())
+        val game = RState(
+            players = listOf(
+                RPlayer(Seat("You", null), mine, hasMelded = true),
+                RPlayer(Seat("AI 1 (Hard)", BedoLevel.HARD), List(9) { t(2, 0) }, hasMelded = true),
+                RPlayer(Seat("AI 2 (Easy)", BedoLevel.EASY), List(12) { t(2, 0) }, hasMelded = false),
+            ),
+            pool = List(31) { t(9, 3) }, board = onTable, turn = 0,
+        )
+        // mid-turn: the 7 and 8 were dropped on the blue run (valid), a lone 13 made a new (invalid) meld, 11 and 4 are picked up
+        val seven = mine[0]; val eight = mine[2]; val thirteen = mine[5]
+        val work = listOf(onTable[0] + seven + eight, onTable[1], onTable[2], onTable[3], listOf(thirteen))
+        val rack = mine.filter { it != seven && it != eight && it != thirteen }
+        val vm = RummikubViewModel(RUiState(game = game, viewer = 0, workBoard = work, workRack = rack, selected = setOf(mine[1].id, mine[9].id)))
+        rule.setContent { TakiTheme { RummikubScreen(onHome = {}, onHelp = {}, vm = vm) } }
+        save("rummikub_table")
+    }
+
+    @Test fun rummikubSetup() {
+        val vm = RummikubViewModel()
+        rule.setContent { TakiTheme { RummikubScreen(onHome = {}, onHelp = {}, vm = vm) } }
+        save("rummikub_setup")
     }
 
     @Test fun solitaire() {
