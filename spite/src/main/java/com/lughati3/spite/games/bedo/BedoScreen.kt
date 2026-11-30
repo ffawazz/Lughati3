@@ -3,6 +3,7 @@ package com.lughati3.spite.games.bedo
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -148,15 +149,27 @@ private fun TableScreen(ui: BedoUiState, vm: BedoViewModel, onHome: () -> Unit, 
         fun handDrop(finger: Offset, draggedId: Int): Drop {
             val row = rects["handRow"] ?: return Drop.None
             if (!Rect(row.left - slop * 3, row.top - slop * 7, row.right + slop * 3, row.bottom + slop * 2).contains(finger)) return Drop.None
-            val others = ui.layout.flatten().filter { it != draggedId }.mapNotNull { id -> rects["card:$id"]?.let { id to it } }
-            if (others.isEmpty()) return Drop.None
-            val cardsTop = others.minOf { it.second.top }
-            if (finger.y < cardsTop) {
+            val cardRects = ui.layout.flatten().filter { it != draggedId }.mapNotNull { id -> rects["card:$id"]?.let { id to it } }
+            if (cardRects.isEmpty()) return Drop.None
+            val cardsTop = cardRects.minOf { it.second.top }
+            // well above the cards: a new group of its own
+            if (finger.y < cardsTop - slop * 2) {
                 val index = ui.layout.indices.count { i -> (rects["group:$i"]?.center?.x ?: 0f) < finger.x }
                 return Drop.NewGroup(index)
             }
-            val (id, r) = others.minBy { abs(finger.x - it.second.center.x) }
-            return Drop.Insert(id, after = finger.x > r.center.x)
+            // otherwise: the group nearest the finger sideways, and the slot between its cards the finger is at
+            val gi = ui.layout.indices.filter { rects["group:$it"] != null }.minByOrNull { i ->
+                val r = rects["group:$i"]!!
+                when { finger.x < r.left -> r.left - finger.x; finger.x > r.right -> finger.x - r.right; else -> 0f }
+            } ?: return Drop.None
+            val ids = ui.layout[gi].filter { it != draggedId }
+            if (ids.isEmpty()) return Drop.None
+            val k = ids.withIndex().count { (n, id) ->
+                val r = rects["card:$id"] ?: return@count false
+                val visible = if (n == ids.lastIndex) r.width else r.width * CARD_STEP
+                r.left + visible / 2 < finger.x
+            }
+            return if (k == 0) Drop.Insert(ids.first(), after = false) else Drop.Insert(ids[k - 1], after = true)
         }
 
         fun overHand(finger: Offset) = rects["handArea"]?.let { Rect(it.left - slop * 3, it.top - slop * 5, it.right + slop * 3, it.bottom + slop * 3).contains(finger) } == true
@@ -195,9 +208,8 @@ private fun TableScreen(ui: BedoUiState, vm: BedoViewModel, onHome: () -> Unit, 
 
         // preview for the new-group drop zone
         val draggingHandCard = drag?.source?.startsWith("card:") == true
-        val newGroupHover = draggingHandCard && drag?.let { d ->
-            handDrop(finger, d.source.removePrefix("card:").toInt()) is Drop.NewGroup
-        } == true
+        val dropHint: Drop? = if (draggingHandCard) drag?.let { d -> handDrop(finger, d.source.removePrefix("card:").toInt()) } else null
+        val newGroupHover = dropHint is Drop.NewGroup
 
         Box(Modifier.fillMaxSize().onGloballyPositioned { boardOrigin = it.positionInRoot() }) {
             Column(Modifier.fillMaxHeight().width(boardW).align(Alignment.TopCenter).padding(bottom = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -266,7 +278,7 @@ private fun TableScreen(ui: BedoUiState, vm: BedoViewModel, onHome: () -> Unit, 
                     } else {
                         Text(
                             if (newGroupHover) "Drop here to start a new group"
-                            else "Drag cards to arrange them · drop on a card to join its group · drop above the cards for a new group" +
+                            else "Drag cards to arrange them · drop between cards to place them there · drop above the cards for a new group" +
                                 if (discardPhase) " · drag a card to the ground to throw it" else "",
                             color = if (newGroupHover) Gold else Color.White.copy(alpha = 0.6f), fontSize = 11.sp, textAlign = TextAlign.Center,
                             modifier = Modifier.padding(bottom = 2.dp),
@@ -277,7 +289,7 @@ private fun TableScreen(ui: BedoUiState, vm: BedoViewModel, onHome: () -> Unit, 
                         ) {
                             ui.layout.forEachIndexed { gi, ids ->
                                 HandGroup(
-                                    cards = ids.mapNotNull { byId[it] }, index = gi, hw = hw, ui = ui, g = g, vm = vm, rects = rects,
+                                    cards = ids.mapNotNull { byId[it] }, index = gi, hw = hw, ui = ui, g = g, vm = vm, rects = rects, hint = dropHint,
                                     draggingId = drag?.source?.takeIf { it.startsWith("card:") }?.removePrefix("card:")?.toInt(),
                                     onDragStart = { card, origin, touch -> beginDrag("card:${card.id}", card, origin, touch) },
                                     onDragMove = ::moveDrag, onDragEnd = ::endDrag,
@@ -319,7 +331,7 @@ private fun TableScreen(ui: BedoUiState, vm: BedoViewModel, onHome: () -> Unit, 
 @Composable
 private fun HandGroup(
     cards: List<Card>, index: Int, hw: Dp, ui: BedoUiState, g: BedoState, vm: BedoViewModel,
-    rects: MutableMap<String, Rect>, draggingId: Int?,
+    rects: MutableMap<String, Rect>, hint: Drop?, draggingId: Int?,
     onDragStart: (Card, Offset, Offset) -> Unit, onDragMove: (Offset) -> Unit, onDragEnd: () -> Unit,
 ) {
     val width = hw + hw * CARD_STEP * (cards.size - 1).coerceAtLeast(0)
@@ -332,12 +344,13 @@ private fun HandGroup(
             .padding(horizontal = 6.dp, vertical = 3.dp),
     ) {
         Box(Modifier.width(width).height(hw * 1.4f + 14.dp).padding(top = 14.dp)) {
+            val marker = (hint as? Drop.Insert)?.let { h -> cards.indexOfFirst { it.id == h.anchor }.takeIf { it >= 0 }?.let { it + if (h.after) 1 else 0 } }
             cards.forEachIndexed { i, card ->
                 val blocked = g.phase == BedoPhase.DISCARD && g.justTaken?.id == card.id
                 PlayingCard(
                     card, hw,
                     Modifier
-                        .offset(x = hw * CARD_STEP * i)
+                        .offset(x = animateDpAsState(hw * CARD_STEP * i, tween(160), label = "slot").value)
                         .onGloballyPositioned { rects["card:${card.id}"] = it.boundsInRoot() }
                         .alpha(if (draggingId == card.id) 0f else if (blocked) 0.55f else 1f)
                         .dragSource(
@@ -350,6 +363,10 @@ private fun HandGroup(
                     highlightColor = TargetGreen,
                     onClick = { vm.onCardTapped(card) },
                 )
+            }
+            if (marker != null) {
+                val x = if (marker >= cards.size) width + 3.dp else hw * CARD_STEP * marker - 3.dp
+                Box(Modifier.offset(x = x - 1.5.dp).width(3.dp).height(hw * 1.4f).background(Gold, RoundedCornerShape(2.dp)))
             }
         }
     }

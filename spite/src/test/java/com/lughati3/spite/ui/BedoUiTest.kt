@@ -193,6 +193,47 @@ class BedoUiTest {
         assertEquals(0, rule.onAllNodesWithText("Earlier throws").fetchSemanticsNodes().size)
     }
 
+    /** Drags [from] so that the finger lands at fraction [fx] across [to] (0 = its left edge), at height fraction [fy]. */
+    private fun dragTo(from: String, to: String, fx: Float, fy: Float = 0.5f) {
+        val node = rule.onNodeWithContentDescription(from)
+        val src = node.fetchSemanticsNode().boundsInRoot
+        val dst = rule.onNodeWithContentDescription(to).fetchSemanticsNode().boundsInRoot
+        val grab = Offset(src.width / 2, 30f)
+        node.performTouchInput {
+            down(grab)
+            moveTo(grab + Offset(-30f, 0f))
+            moveTo(Offset(dst.left + dst.width * fx - src.left, dst.top + dst.height * fy - src.top))
+            up()
+        }
+        rule.waitForIdle()
+    }
+
+    private fun flat(vm: BedoViewModel) = vm.uiState.value.layout.flatten()
+    private fun idOf(vm: BedoViewModel, label: String) = vm.uiState.value.game!!.players[0].hand.first { it.label == label }.id
+
+    @Test fun equalCardsCanBePlacedNextToEachOtherWhereverYouDropThem() {
+        val vm = vm()
+        rule.setContent { BedoScreen(onHome = {}, onHelp = {}, vm = vm) }
+        for (fx in listOf(0.1f, 0.3f, 0.5f)) for (fy in listOf(-0.1f, 0.05f, 0.5f, 0.9f)) {
+            vm.sortHand(bySuit = true)       // back to the starting order (9♠ first, 9♣ far away)
+            rule.waitForIdle()
+            val nine = idOf(vm, "9♠")
+            dragTo(from = "9♣", to = "9♠", fx = fx, fy = fy)
+            val order = flat(vm)
+            val moved = idOf(vm, "9♣")
+            assertEquals("fx=$fx fy=$fy", 1, kotlin.math.abs(order.indexOf(moved) - order.indexOf(nine)))
+            assertEquals("fx=$fx fy=$fy", 1, vm.uiState.value.layout.size)
+            assertEquals(10, order.size)
+        }
+    }
+
+    @Test fun droppingOnTheLastCardsRightHalfPutsItAfter() {
+        val vm = vm()
+        rule.setContent { BedoScreen(onHome = {}, onHelp = {}, vm = vm) }
+        dragTo(from = "9♠", to = "K♣", fx = 0.8f)
+        assertEquals(idOf(vm, "9♠"), flat(vm).last())
+    }
+
     // ---------------------------------------------------------------- more drags
 
     /** Drags the node with this description onto the centre of the node with that one, in slow-ish steps. */
