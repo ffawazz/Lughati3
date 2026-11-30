@@ -12,6 +12,14 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import android.graphics.Canvas
 import androidx.compose.ui.unit.dp
 import com.lughati3.spite.games.klondike.KlondikeScreen
+import com.lughati3.spite.games.bedo.BedoLevel
+import com.lughati3.spite.games.bedo.BedoPhase
+import com.lughati3.spite.games.bedo.BedoPlayer
+import com.lughati3.spite.games.bedo.BedoScreen
+import com.lughati3.spite.games.bedo.BedoState
+import com.lughati3.spite.games.bedo.BedoUiState
+import com.lughati3.spite.games.bedo.BedoViewModel
+import com.lughati3.spite.games.bedo.Seat
 import com.lughati3.spite.games.klondike.KlondikeViewModel
 import com.lughati3.spite.history.Outcome
 import com.lughati3.spite.model.Card
@@ -155,6 +163,38 @@ class ScreenshotTest {
         )
         rule.setContent { TakiTheme { com.lughati3.spite.games.bank.BankScreen(onHome = {}, onHelp = {}, viewModel = vm) } }
         save("bank_covered")
+    }
+
+    @Test fun bedoSetup() {
+        val vm = BedoViewModel()
+        vm.addSeat()
+        rule.setContent { TakiTheme { BedoScreen(onHome = {}, onHelp = {}, vm = vm) } }
+        save("bedo_setup")
+    }
+
+    @Test fun bedoTable() {
+        var id = 5000
+        fun c(r: Int, su: Suit) = Card(id++, Rank.fromValue(r), su)
+        val j = { Card(id++, null, null) }
+        val mine = listOf(
+            c(4, Suit.HEARTS), c(5, Suit.HEARTS), c(6, Suit.HEARTS), c(7, Suit.HEARTS),
+            c(9, Suit.SPADES), c(9, Suit.HEARTS), c(9, Suit.CLUBS),
+            j(), c(5, Suit.SPADES), c(12, Suit.DIAMONDS), c(1, Suit.CLUBS),
+        )
+        val players = listOf(
+            BedoPlayer(Seat("You", null), mine),
+            BedoPlayer(Seat("AI 1 (Hard)", BedoLevel.HARD), List(10) { c(2, Suit.CLUBS) }),
+            BedoPlayer(Seat("AI 2 (Easy)", BedoLevel.EASY), List(10) { c(3, Suit.CLUBS) }),
+        )
+        val game = BedoState(
+            players = players, drawPile = List(52) { c(10, Suit.DIAMONDS) },
+            discard = listOf(c(13, Suit.CLUBS), c(2, Suit.DIAMONDS), c(8, Suit.SPADES), c(11, Suit.HEARTS), c(3, Suit.DIAMONDS), c(6, Suit.SPADES)),
+            turn = 0, phase = BedoPhase.DISCARD, justTaken = null,
+            known = listOf(emptyList(), listOf(c(7, Suit.CLUBS), c(8, Suit.CLUBS)), listOf(c(12, Suit.HEARTS))),
+        )
+        val vm = BedoViewModel(BedoUiState(game = game, viewer = 0, newCard = mine[8], message = "You drew 5♠. Now throw one card on the ground."))
+        rule.setContent { TakiTheme { BedoScreen(onHome = {}, onHelp = {}, vm = vm) } }
+        save("bedo_table")
     }
 
     @Test fun solitaire() {

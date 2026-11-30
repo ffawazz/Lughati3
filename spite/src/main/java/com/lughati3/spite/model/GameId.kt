@@ -17,4 +17,5 @@ enum class GameId(
     HEARTS("Hearts", "Dodge the hearts and the Queen of Spades", "You + 3 AI", Rank.QUEEN, Suit.SPADES, "points"),
     CRAZY_EIGHTS("Crazy Eights", "Match suit or rank — 8s are wild", "You vs AI", Rank.EIGHT, Suit.CLUBS),
     MEMORY("Memory", "Find the matching pairs in the fewest moves", "1 player", Rank.JACK, Suit.CLUBS, "moves"),
+    BEDO("Bedo", "Arrange all your cards into sets before anyone else", "2–5 players", Rank.SEVEN, Suit.HEARTS),
 }

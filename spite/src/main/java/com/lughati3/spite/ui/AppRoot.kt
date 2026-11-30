@@ -12,6 +12,7 @@ import com.lughati3.spite.games.freecell.FreeCellScreen
 import com.lughati3.spite.games.hearts.HeartsScreen
 import com.lughati3.spite.games.klondike.KlondikeScreen
 import com.lughati3.spite.model.GameId
+import com.lughati3.spite.games.bedo.BedoScreen
 import com.lughati3.spite.games.memory.MemoryScreen
 import com.lughati3.spite.ui.help.GuideScreen
 import com.lughati3.spite.ui.history.HistoryScreen
@@ -46,6 +47,7 @@ fun AppRoot() {
         GameId.HEARTS -> HeartsScreen(onHome = home, onHelp = help)
         GameId.CRAZY_EIGHTS -> CrazyEightsScreen(onHome = home, onHelp = help)
         GameId.MEMORY -> MemoryScreen(onHome = home, onHelp = help)
+        GameId.BEDO -> BedoScreen(onHome = home, onHelp = help)
     }
 
     guide?.let { GuideScreen(it, onClose = { guide = null }) }

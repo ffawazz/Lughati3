@@ -81,7 +81,7 @@ fun CoveredStrip(covered: List<Card>, slotWidth: Dp, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun MiniCard(card: Card, tile: Dp) {
+fun MiniCard(card: Card, tile: Dp) {
     val shape = RoundedCornerShape(3.dp)
     Column(
         Modifier

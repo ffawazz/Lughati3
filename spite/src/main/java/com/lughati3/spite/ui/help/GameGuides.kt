@@ -14,6 +14,7 @@ fun guideFor(game: GameId): Guide = when (game) {
     GameId.HEARTS -> HEARTS
     GameId.CRAZY_EIGHTS -> CRAZY_EIGHTS
     GameId.MEMORY -> MEMORY
+    GameId.BEDO -> BEDO
 }
 
 private val BANK = Guide(
@@ -226,6 +227,55 @@ private val MEMORY = Guide(
             "A perfect game on Easy takes 8 moves, but that needs luck. Aim to remember at least the cards you've already seen.",
             "Work through the board in a systematic order for your first flips so you build a map in your head.",
             "When you see the first card of a pair you already know, flip it first, then its partner.",
+        )),
+    ),
+)
+
+private val BEDO = Guide(
+    summary = "Bedo is a card-arranging game for 2 to 5 players. Be the first to get all of your cards into sets.",
+    sections = listOf(
+        GuideSection("Goal", listOf(
+            "Be the first player whose whole hand — 11 cards — is arranged into sets. You win the moment that happens.",
+        )),
+        GuideSection("The cards", listOf(
+            "Two standard decks plus 4 Jokers: 108 cards.",
+            "A Joker is wild. It can stand in for any card in a set, and a set may contain any number of Jokers.",
+        )),
+        GuideSection("What is a set?", listOf(
+            "A set has 3 or more cards and is one of two kinds:",
+            "A run — cards of the same suit in order, such as 4♥ 5♥ 6♥ 7♥. Runs go A 2 3 … K, or 2 3 … K A: the Ace can be at either end but a run never wraps round (K A 2 is not a run).",
+            "A group — cards of the same number in different suits, such as 9♠ 9♥ 9♣. A group can't repeat a suit, so it has at most 4 cards.",
+            "Every card belongs to just one set. Cards not in a set are shown separately in your hand as “not in a set”.",
+        )),
+        GuideSection("Setting up", listOf(
+            "Everyone is dealt 10 cards, except the player who starts, who gets 11. The rest of the cards form the side pile, face down.",
+            "On the setup screen choose 2 to 5 seats. Each seat is a person (pass & play on the same device), an Easy AI or a Hard AI.",
+        )),
+        GuideSection("Taking turns", listOf(
+            "The first player has 11 cards and starts by throwing one card on the ground (the ground is the face-up pile in the middle).",
+            "After that, each turn has two steps:",
+            "1. Take a card — either the card the previous player just threw on the ground, or the top card of the side pile.",
+            "2. If all 11 of your cards are now arranged into sets, you win. Otherwise throw one card on the ground, which leaves you with 10.",
+            "If you took the card from the ground you may not throw that same card straight back; you must throw a different one.",
+            "If the side pile runs out, the ground (except its top card) is shuffled to make a new one.",
+        )),
+        GuideSection("On screen", listOf(
+            "To take a card tap the ground card or the side pile (they light up when it's your turn).",
+            "Your hand is arranged for you: sets are outlined in gold and the cards that are not in a set are grouped after them. “In sets: x of n” shows how close you are.",
+            "To throw a card, tap it to lift it, then tap it again (or press “Throw selected card”). The card you just took is highlighted in green.",
+            "Opponents show how many cards they hold, plus the cards they took from the ground — those are visible to everyone. The cards that were thrown earlier are listed beside the ground pile.",
+            "With several people on one device, a cover screen hides each hand until the next person taps “I'm ready”.",
+        )),
+        GuideSection("Easy and Hard AI", listOf(
+            "Easy takes the ground card only if it lets more of its cards form sets, and throws the card that helps it least.",
+            "Hard counts cards: it knows which ones are still hidden, works out how likely its next draw is to finish its hand, and compares the ground card with an average card from the side. It also avoids throwing a card that would complete a set for an opponent, using the cards they have visibly picked up.",
+            "Neither AI ever looks at the side pile or at another player's hand.",
+        )),
+        GuideSection("Tips", listOf(
+            "Jokers and cards in the middle of a run are valuable. Throw lone high cards and cards that don't go with anything.",
+            "Keep pairs and near-runs (like 6♦ 8♦) — one card from the ground or the side completes them.",
+            "Watch what others pick up from the ground, and try not to throw them the card they need.",
+            "You must have all 11 cards in sets, so keep your hand flexible: fewer loose cards means more cards that could win it.",
         )),
     ),
 )
